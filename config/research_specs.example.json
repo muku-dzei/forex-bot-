@@ -1,0 +1,15 @@
+{
+  "EURUSD": {
+    "note": "PLACEHOLDER ONLY. Replace every number using the exact Deriv demo symbol specification and account currency.",
+    "point": 0.00001,
+    "tick_size": 0.00001,
+    "tick_value_loss": 1.0,
+    "volume_min": 0.01,
+    "volume_max": 100.0,
+    "volume_step": 0.01,
+    "max_spread_points": 25,
+    "max_atr_points": 250,
+    "stop_level_points": 0,
+    "commission_per_lot_round_trip": 7.0
+  }
+}

@@ -1,0 +1,2 @@
+event_id,release_utc,source_updated_utc,currency,impact,actual,forecast,direction_good,instrument,sensitivity,revised,mapping_verified
+SAMPLE-20261210-001,2026-12-10T12:00:00Z,2026-12-10T12:00:30Z,USD,high,2.1,2.0,higher,USDJPY,1,false,true

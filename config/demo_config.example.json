@@ -1,0 +1,13 @@
+{
+  "demo_only": true,
+  "risk_pct": 0.25,
+  "daily_loss_pct": 1.0,
+  "max_consecutive_losses": 3,
+  "instruments": [
+    {"symbol": "EURUSD", "deviation_points": 20, "max_spread_points": 25},
+    {"symbol": "EURGBP", "deviation_points": 20, "max_spread_points": 30},
+    {"symbol": "USDJPY", "deviation_points": 20, "max_spread_points": 30},
+    {"symbol": "XAUUSD", "deviation_points": 50, "max_spread_points": 80},
+    {"symbol": "USTEC", "deviation_points": 50, "max_spread_points": 100}
+  ]
+}
