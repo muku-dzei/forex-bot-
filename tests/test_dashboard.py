@@ -1,6 +1,7 @@
 import unittest
+from datetime import datetime, timedelta, timezone
 
-from newsbot.dashboard import serialize_mt5_config, validate_config
+from newsbot.dashboard import heartbeat_health, serialize_mt5_config, validate_config
 
 
 BASE = {
@@ -13,6 +14,16 @@ BASE = {
 
 
 class DashboardConfigTests(unittest.TestCase):
+    def test_heartbeat_health_distinguishes_missing_stale_future_and_fresh(self):
+        now = datetime(2026, 12, 11, 12, tzinfo=timezone.utc)
+        self.assertEqual(heartbeat_health(None, now)["state"], "missing")
+        self.assertEqual(heartbeat_health({"utc": "bad"}, now)["state"], "invalid")
+        self.assertEqual(heartbeat_health({"utc": (now - timedelta(seconds=31)).isoformat()}, now)["state"], "stale")
+        self.assertEqual(heartbeat_health({"utc": (now + timedelta(seconds=10)).isoformat()}, now)["state"], "future")
+        fresh = heartbeat_health({"utc": (now - timedelta(seconds=5)).isoformat()}, now)
+        self.assertEqual(fresh["state"], "fresh")
+        self.assertEqual(fresh["age_seconds"], 5.0)
+
     def test_valid_demo_config(self):
         self.assertEqual(validate_config(BASE), BASE)
 

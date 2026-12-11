@@ -48,8 +48,9 @@
 **Files:** `newsbot/dashboard.py`, `web/`, configuration examples.
 
 - [x] Add a loopback-only, token-authenticated monitor/config/pause interface that writes only files consumed by the EA and never submits orders.
-- [x] Add responsive dashboard, health view, config validation, pause and explicit resume.
-- [x] Store user config and logs outside the repository; document TLS/network controls for remote use.
+- [x] Add responsive dashboard, heartbeat freshness classification, config validation, pause and explicit resume.
+- [x] Store user config and audit logs outside the repository; document TLS/network controls and limitations for remote use.
+- [ ] Add a production CSRF/session model, rate limits, secure remote hosting, and external security review before offering a hosted monitor.
 
 ### Task 4: Documentation and delivery
 
@@ -57,4 +58,9 @@
 
 - [x] Document architecture, lawful calendar import, Windows/VPS setup, Mac limitations, mobile monitoring-only behavior, security, stop/recovery, uninstall, known limitations, and Deriv demo verification.
 - [x] Preserve `LICENSE`; inspect the deliverables and run available Python checks. Report exact pass/fail and unverified broker checks.
-- [x] Publish on a clearly named branch instead of directly on `main` when GitHub write access is available.
+- [x] Publish initial implementation on a clearly named branch instead of directly on `main` when GitHub write access is available.
+- [ ] Publish this release-readiness follow-up to the feature branch after review.
+
+## Release gate
+
+See [RELEASE_READINESS.md](RELEASE_READINESS.md) for status across engineering, demo evidence, research, commercial, and legal gates. The project remains not ready to sell or use live until those gates are satisfied; the 80%+ win rate is unverified.

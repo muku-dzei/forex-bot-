@@ -4,6 +4,7 @@ import json
 import os
 import re
 import secrets
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -18,6 +19,33 @@ COMMON_DIR = Path(COMMON_DIR_VALUE).expanduser() if COMMON_DIR_VALUE else None
 TOKEN = os.environ.get("NEWSBOT_TOKEN", "")
 CONFIG_PATH = DATA_DIR / "config.json"
 PAGE = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+AUDIT_PATH = DATA_DIR / "audit.jsonl"
+MAX_CALENDAR_PATH_LENGTH = 512
+
+
+def audit(action: str, outcome: str, detail: str = "") -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    record = {"utc": datetime.now(timezone.utc).isoformat(), "action": action,
+              "outcome": outcome, "detail": detail[:300]}
+    with AUDIT_PATH.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record, separators=(",", ":")) + "\n")
+
+
+def heartbeat_health(state: object, now: datetime | None = None) -> dict:
+    if not isinstance(state, dict) or not isinstance(state.get("utc"), str):
+        return {"state": "missing", "age_seconds": None}
+    try:
+        timestamp = datetime.fromisoformat(state["utc"].replace("Z", "+00:00"))
+    except ValueError:
+        return {"state": "invalid", "age_seconds": None}
+    if timestamp.tzinfo is None:
+        return {"state": "invalid", "age_seconds": None}
+    age = ((now or datetime.now(timezone.utc)) - timestamp.astimezone(timezone.utc)).total_seconds()
+    if age < -5:
+        return {"state": "future", "age_seconds": round(age, 1)}
+    if age > 30:
+        return {"state": "stale", "age_seconds": round(age, 1)}
+    return {"state": "fresh", "age_seconds": round(max(0, age), 1)}
 
 
 def validate_config(config: object) -> dict:
@@ -104,7 +132,8 @@ class Handler(BaseHTTPRequestHandler):
                 state = json.loads(heartbeat.read_text(encoding="utf-8")) if heartbeat.exists() else None
             except (OSError, json.JSONDecodeError):
                 state = None
-            self._json(200, {"paused": pause.exists(), "heartbeat": state,
+            health = heartbeat_health(state)
+            self._json(200, {"paused": pause.exists(), "heartbeat": state, "heartbeat_health": health,
                              "config": json.loads(CONFIG_PATH.read_text(encoding="utf-8")) if CONFIG_PATH.exists() else None,
                              "events_file_present": (COMMON_DIR / "news_events.csv").exists()})
         elif path == "/api/config":
@@ -124,22 +153,31 @@ class Handler(BaseHTTPRequestHandler):
             pause = COMMON_DIR / "newsbot.pause"
             if path.endswith("pause"):
                 pause.write_text("Paused by authenticated monitor\n", encoding="utf-8")
+                audit("pause", "ok")
             else:
                 pause.unlink(missing_ok=True)
+                audit("resume", "ok", "operator must independently review risk and positions")
             self._json(200, {"paused": pause.exists()})
         elif path == "/api/import-events":
             try:
                 if COMMON_DIR is None:
                     raise ValueError("NEWSBOT_MT5_COMMON_FILES is not configured")
-                source = Path(self.headers.get("X-Calendar-CSV", "")).expanduser().resolve()
+                raw_source = self.headers.get("X-Calendar-CSV", "")
+                if not raw_source or len(raw_source) > MAX_CALENDAR_PATH_LENGTH:
+                    raise ValueError("calendar path is missing or too long")
+                source = Path(raw_source).expanduser().resolve(strict=True)
+                if not source.is_file() or source.suffix.lower() != ".csv":
+                    raise ValueError("calendar source must be an existing CSV file")
                 events = load_events(source)
                 target = COMMON_DIR / "news_events.csv"
                 COMMON_DIR.mkdir(parents=True, exist_ok=True)
                 temp = target.with_suffix(".csv.tmp")
                 temp.write_text(normalized_events_csv(events), encoding="ascii", newline="")
                 temp.replace(target)
+                audit("import_events", "ok", f"count={len(events)} source={source.name}")
                 self._json(200, {"imported": len(events), "destination": str(target)})
             except (OSError, ValueError) as exc:
+                audit("import_events", "rejected", str(exc))
                 self._json(400, {"error": str(exc)})
         else:
             self._json(404, {"error": "not found"})
@@ -155,16 +193,18 @@ class Handler(BaseHTTPRequestHandler):
             if not 1 <= length <= 16_384:
                 raise ValueError("request body size is invalid")
             config = validate_config(json.loads(self.rfile.read(length)))
-            DATA_DIR.mkdir(parents=True, exist_ok=True)
-            CONFIG_PATH.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
             if COMMON_DIR is None:
                 raise ValueError("NEWSBOT_MT5_COMMON_FILES is not configured")
             COMMON_DIR.mkdir(parents=True, exist_ok=True)
             temp = COMMON_DIR / "newsbot_config.csv.tmp"
             temp.write_text(serialize_mt5_config(config), encoding="ascii")
             temp.replace(COMMON_DIR / "newsbot_config.csv")
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            CONFIG_PATH.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+            audit("publish_config", "ok", f"instruments={len(config['instruments'])}")
             self._json(200, {"saved": True, "note": "Demo configuration published; restart the EA to load it."})
         except (ValueError, json.JSONDecodeError) as exc:
+            audit("publish_config", "rejected", str(exc))
             self._json(400, {"error": str(exc)})
 
     def log_message(self, fmt: str, *args: object) -> None:

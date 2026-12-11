@@ -14,7 +14,7 @@ Deriv MT5 news-trading research bot. This repository starts a demo-first forex t
 
 ## Start here
 
-Read [the setup and operations guide](docs/SETUP.md), then [security guidance](docs/SECURITY.md) and [the demo checklist](docs/DEMO_CHECKLIST.md). The five example broker symbols are placeholders and must be mapped to the exact symbols and properties shown by the Deriv demo terminal.
+Read [the setup and operations guide](docs/SETUP.md), [security guidance](docs/SECURITY.md), [the demo checklist](docs/DEMO_CHECKLIST.md), and the [release-readiness tracker](docs/RELEASE_READINESS.md). The five example broker symbols are placeholders and must be mapped to the exact symbols and properties shown by the Deriv demo terminal.
 
 The EA defaults to `EURUSD,EURGBP,USDJPY,XAUUSD,USTEC`; configure only symbols actually available on the demo account. MT5 point size, tick size/value, contract details, minimum/step/max volume, execution mode, spread, and trading hours are read from the connected terminal. The EA skips if required metadata or guards fail.
 
